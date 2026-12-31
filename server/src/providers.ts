@@ -1,5 +1,6 @@
 // One way to call every kind of model: OpenAI-compatible APIs, the Anthropic API, and CLIs logged in to a subscription.
-import { spawn } from "node:child_process";
+import { run as spawnCli } from "./spawn.ts";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { type ProviderConf, secret } from "./config.ts";
@@ -86,15 +87,15 @@ function cli(cmd: string, args: string[], c: Call, timeoutSec: number, line: (l:
              env: Record<string, string> = {}): Promise<string> {
   fs.mkdirSync(c.workDir, { recursive: true, mode: 0o700 });
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd: c.workDir, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1", ...env } });
+    const child = spawnCli(cmd, args, { cwd: c.workDir, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1", ...env } });
     let out = "", err = "", buf = "";
     const timer = setTimeout(() => child.kill("SIGTERM"), timeoutSec * 1000);
     c.signal?.addEventListener("abort", () => child.kill("SIGTERM"), { once: true });
-    child.stdout.on("data", (d: Buffer) => {
+    child.stdout!.on("data", (d: Buffer) => {
       const s = d.toString("utf8"); out += s; buf += s;
       let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) line(l); }
     });
-    child.stderr.on("data", (d: Buffer) => { err += d.toString("utf8"); if (err.length > 20_000) err = err.slice(-20_000); });
+    child.stderr!.on("data", (d: Buffer) => { err += d.toString("utf8"); if (err.length > 20_000) err = err.slice(-20_000); });
     child.on("error", (e) => { clearTimeout(timer); reject(new Error(`${cmd}: ${e.message}`)); });
     child.on("close", (code) => {
       clearTimeout(timer);
@@ -102,19 +103,22 @@ function cli(cmd: string, args: string[], c: Call, timeoutSec: number, line: (l:
       if (code === 0) resolve(out);
       else reject(new Error(`${path.basename(cmd)} exited ${code}: ${(err || out).trim().slice(-400)}`));
     });
-    child.stdin.end(stdin ?? "");
+    child.stdin!.end(stdin ?? "");
   });
 }
 
 async function claudeCode(p: ProviderConf, c: Call): Promise<Result> {
   // No file, shell or MCP tools: only web search and fetch when the task needs the web. No saved sessions.
+  fs.mkdirSync(c.workDir, { recursive: true, mode: 0o700 });
+  const sysFile = path.join(c.workDir, `system-${crypto.randomBytes(6).toString("hex")}.txt`);
+  fs.writeFileSync(sysFile, c.system, { mode: 0o600 });
   const args = ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--no-session-persistence",
-                "--strict-mcp-config", "--setting-sources", "", "--system-prompt", c.system,
+                "--strict-mcp-config", "--setting-sources", "", "--system-prompt-file", sysFile,
                 "--tools", c.web ? "WebSearch,WebFetch" : ""];
   if (c.web) args.push("--allowedTools", "WebSearch,WebFetch");
   if (p.model) args.push("--model", p.model);
   let text = "", final = "", tin = 0, tout = 0, failed = "";
-  await cli(p.command ?? "claude", args, c, p.timeoutSec ?? 600, (l) => {
+  try { await cli(p.command ?? "claude", args, c, p.timeoutSec ?? 600, (l) => {
     let o: any; try { o = JSON.parse(l); } catch { return; }
     if (o.type === "stream_event" && o.event?.type === "content_block_delta" && o.event.delta?.type === "text_delta") {
       text += o.event.delta.text; c.onDelta?.(o.event.delta.text);
@@ -127,7 +131,7 @@ async function claudeCode(p: ProviderConf, c: Call): Promise<Result> {
       tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
       tout = u.output_tokens ?? 0;
     }
-  }, c.prompt, p.configDir ? { CLAUDE_CONFIG_DIR: p.configDir } : {});
+  }, c.prompt, p.configDir ? { CLAUDE_CONFIG_DIR: p.configDir } : {}); } finally { fs.rmSync(sysFile, { force: true }); }
   if (failed) throw new Error(`claude: ${failed.slice(0, 300)}`);
   // the result holds the last turn only; streamed text holds every turn. Prefer the final answer when both exist.
   const out = final || text;
@@ -138,7 +142,6 @@ async function claudeCode(p: ProviderConf, c: Call): Promise<Result> {
 async function codex(p: ProviderConf, c: Call): Promise<Result> {
   const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--ephemeral"];
   if (p.model) args.push("-m", p.model);
-  args.push(`${c.system}\n\n---\n\n${c.prompt}`);
   let text = "", tin = 0, tout = 0;
   await cli(p.command ?? "codex", args, c, p.timeoutSec ?? 600, (l) => {
     let o: any; try { o = JSON.parse(l); } catch { return; }
@@ -150,7 +153,7 @@ async function codex(p: ProviderConf, c: Call): Promise<Result> {
     const u = o.usage ?? o.msg?.info?.total_token_usage;
     if (u) { tin = u.input_tokens ?? tin; tout = u.output_tokens ?? tout; }
     if (o.type === "error" || o.type === "turn.failed") throw new Error(o.message ?? o.error?.message ?? "codex failed");
-  }, undefined, p.configDir ? { CODEX_HOME: p.configDir } : {});
+  }, `${c.system}\n\n---\n\n${c.prompt}`, p.configDir ? { CODEX_HOME: p.configDir } : {});
   if (!text.trim()) throw new Error("codex gave no answer");
   return { text, tokensIn: tin || approx(c.system + c.prompt), tokensOut: tout || approx(text) };
 }
@@ -158,8 +161,7 @@ async function codex(p: ProviderConf, c: Call): Promise<Result> {
 async function geminiCli(p: ProviderConf, c: Call): Promise<Result> {
   const args = ["--output-format", "json"];
   if (p.model) args.push("-m", p.model);
-  args.push("-p", `${c.system}\n\n---\n\n${c.prompt}`);
-  const out = await cli(p.command ?? "gemini", args, c, p.timeoutSec ?? 600, () => {});
+  const out = await cli(p.command ?? "gemini", args, c, p.timeoutSec ?? 600, () => {}, `${c.system}\n\n---\n\n${c.prompt}`);
   let text = out.trim();
   try { text = JSON.parse(out).response ?? text; } catch { /* plain text */ }
   c.onDelta?.(text);

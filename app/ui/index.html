@@ -11,11 +11,14 @@
   <form id="pair-form" class="card pair">
     <div class="mark" aria-hidden="true"></div>
     <h1>Roundtable</h1>
-    <p class="lede">All your AIs at one table. Connect this app to your Roundtable server.</p>
+    <p class="lede">All your AIs at one table.</p>
+    <button id="use-here" class="primary" type="button">Use this computer</button>
+    <p class="hint">Runs Roundtable right here. Best if you only have one computer. You can add your models and accounts next.</p>
+    <div class="or"><span>or connect to a Roundtable server</span></div>
     <label>Server address<input id="pair-server" placeholder="http://192.168.1.10:7330" required autocomplete="off" spellcheck="false"></label>
     <label>Pairing code<input id="pair-code" placeholder="ABCD-EFGH" required autocomplete="off" spellcheck="false"></label>
     <p class="hint">On the server, run <code>roundtable-server pair</code> to get a code. It works once, for 10 minutes.</p>
-    <button class="primary" type="submit">Connect</button>
+    <button type="submit">Connect</button>
     <p id="pair-error" class="error" role="alert"></p>
   </form>
 </div>

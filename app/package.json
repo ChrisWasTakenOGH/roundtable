@@ -1,11 +1,98 @@
 {
   "name": "roundtable-app",
   "productName": "Roundtable",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "All your AIs at one table: the desktop app for a Roundtable server.",
   "main": "main.js",
   "license": "MIT",
   "private": true,
-  "scripts": { "start": "electron ." },
-  "devDependencies": { "electron": "45.8.3" }
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.0.12"
+  },
+  "author": {
+    "name": "Roundtable contributors",
+    "email": "roundtable@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/ChrisWasTakenOGH/roundtable",
+  "build": {
+    "appId": "app.roundtable.desktop",
+    "productName": "Roundtable",
+    "artifactName": "Roundtable-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "ui/**",
+      "themes/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../server/src",
+        "to": "server/src"
+      },
+      {
+        "from": "../server/package.json",
+        "to": "server/package.json"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "build/icon.png",
+      "synopsis": "All your AIs at one table"
+    },
+    "deb": {
+      "depends": [
+        "libnotify4",
+        "libxtst6",
+        "libnss3"
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "identity": null
+    }
+  },
+  "allowScripts": {
+    "electron": true,
+    "electron-winstaller": false
+  }
 }

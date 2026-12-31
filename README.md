@@ -66,28 +66,38 @@ Each role has an ordered list of models. The server uses the first one that is o
 model fails, the task moves to the next one. **Auto** mode keeps your order. **Thrifty** prefers local models, and **Deep**
 prefers the strongest ones. You can also send a prompt straight to one model.
 
-## Quick start
+## Install
 
-**Server** (any Linux box or VM on your network, Node.js 22.18+):
+**1. Get the app** from [Releases](https://github.com/ChrisWasTakenOGH/roundtable/releases/latest):
+
+| System | Download | Notes |
+|---|---|---|
+| Linux | `.AppImage` (any distro) or `.deb` (Debian, Ubuntu) | AppImage: `chmod +x` it and run |
+| Windows 10/11 | `.exe` installer | Not signed yet: on the blue SmartScreen box press *More info → Run anyway* |
+| macOS 12+ | `.dmg` (Apple silicon or Intel) | Not signed yet: right-click the app, *Open*, then *Open* again |
+
+**2. Open it and choose:**
+
+- **Use this computer**: Roundtable runs its server inside the app. Best if you have one computer. Done.
+- **Connect to a server**: for an always-on box (homelab, NAS, spare PC) that your desktop and phone share. See below.
+
+**3. Add your AIs** in *Connections*: *Find local models* (Ollama, LM Studio and others), *Connect Claude*, *Connect ChatGPT*.
+
+### Run a server on its own machine (optional)
+
+Any Linux, macOS or Windows machine with [Node.js](https://nodejs.org) 22.18 or newer:
 
 ```bash
-git clone https://github.com/ChrisWasTakenOGH/roundtable ~/roundtable
-mkdir -p ~/.config/roundtable && chmod 700 ~/.config/roundtable
-cp ~/roundtable/server/examples/server.json ~/.config/roundtable/server.json   # edit: your models, roles, limits
-node ~/roundtable/server/src/main.ts check      # tests every model you set up
-node ~/roundtable/server/src/main.ts serve      # or install server/systemd/roundtable.service
-node ~/roundtable/server/src/main.ts pair       # prints a one-time pairing code
+git clone https://github.com/ChrisWasTakenOGH/roundtable && cd roundtable/server
+./install.sh                    # Linux (systemd) or macOS (launchd): starts now and at boot
+node src/main.ts pair           # one-time code for the app
 ```
 
-For subscriptions, install the CLIs on the server (`npm i -g @anthropic-ai/claude-code @openai/codex`), then connect the accounts from the app's *Accounts* page.
+On Windows: `powershell -ExecutionPolicy Bypass -File install.ps1`, then `node src\main.ts pair`.
 
-**Desktop app** (Linux today; macOS and Windows builds next):
-
-```bash
-cd ~/roundtable/app && ./install.sh             # then open Roundtable from your app menu
-```
-
-Enter the server address and the pairing code. That's it.
+It needs no config file. Add models and accounts from the app. For the subscription CLIs, install them on the server:
+`npm i -g @anthropic-ai/claude-code @openai/codex`. For advanced setups (fixed role order, limits, private CAs, TLS), copy
+`server/examples/server.json` to `~/.config/roundtable/server.json`.
 
 ## Themes
 
@@ -108,7 +118,6 @@ A theme is a small JSON file in `app/themes/`: colors, three fonts and a corner 
 ## Roadmap
 
 - Phone app (Android first), from the same UI
-- macOS and Windows desktop builds
 - Shared memory per space (short summaries, so big models get context without long histories)
 - Model health dashboard and "who's free" view
 - Answer cache for repeat questions

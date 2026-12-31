@@ -1,6 +1,7 @@
 // Connected accounts: sign in to a subscription with the company's own CLI, from the app. No API keys, no extra billing.
 // Each account keeps its login in its own folder (CLAUDE_CONFIG_DIR / CODEX_HOME), so you can connect more than one.
-import { spawn, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { run as spawn } from "./spawn.ts";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -43,7 +44,7 @@ export class Accounts {
     return new Promise((resolve) => {
       const c = spawn(cmd, args, { env: { ...process.env, ...this.env(a) }, stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
-      c.stdout.on("data", (d) => (out += d));
+      c.stdout!.on("data", (d) => (out += d));
       c.on("error", () => resolve(false));
       c.on("close", (code) => {
         if (a.kind === "claude") { try { resolve(JSON.parse(out).loggedIn === true); } catch { resolve(false); } }

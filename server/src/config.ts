@@ -57,7 +57,8 @@ export function configPath(): string {
 const expand = (p: string) => p.replace(/^~(?=\/|$)/, os.homedir());
 
 export function load(file = configPath()): Config {
-  const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+  // no config yet: start empty and listen on the network. Models and accounts can all be added from the app.
+  const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { listen: { host: "0.0.0.0", port: 7330 } };
   const c: Config = {
     name: raw.name ?? "Roundtable",
     listen: { host: raw.listen?.host ?? "127.0.0.1", port: raw.listen?.port ?? 7330, tls: raw.listen?.tls },
@@ -88,7 +89,7 @@ export function load(file = configPath()): Config {
 export function secret(p: ProviderConf): string | undefined {
   if (p.apiKeyFile) {
     const st = fs.statSync(p.apiKeyFile);
-    if (st.mode & 0o077) throw new Error(`${p.id}: key file must not be readable by others (chmod 600)`);
+    if (process.platform !== "win32" && st.mode & 0o077) throw new Error(`${p.id}: key file must not be readable by others (chmod 600)`);
     return fs.readFileSync(p.apiKeyFile, "utf8").trim();
   }
   if (p.apiKeyEnv) return process.env[p.apiKeyEnv];

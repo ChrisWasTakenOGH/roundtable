@@ -5,6 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
 const https = require("node:https");
+const { spawn, execFile } = require("node:child_process");
 
 const settingsFile = () => path.join(app.getPath("userData"), "settings.json");
 function readSettings() {
@@ -113,7 +114,7 @@ ipcMain.handle("pair", async (_e, { server, code }) => {
   saveToken(r.body.token);
   return true;
 });
-ipcMain.handle("unpair", () => { const s = readSettings(); delete s.token; writeSettings(s); return true; });
+ipcMain.handle("unpair", () => { const s = readSettings(); delete s.token; delete s.localServer; writeSettings(s); if (serverChild) serverChild.kill(); return true; });
 ipcMain.handle("api", async (_e, { method, path: p, body }) => request(method, p, body));
 const running = new Map();
 ipcMain.handle("ask", async (e, { id, body }) => {
@@ -125,6 +126,57 @@ ipcMain.handle("ask", async (e, { id, body }) => {
 });
 ipcMain.handle("open", (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
 
+// ---------- "Use this computer": run the Roundtable server inside the app, with Electron's own Node.
+let serverChild = null;
+const serverMain = () => app.isPackaged ? path.join(process.resourcesPath, "server", "src", "main.ts") : path.join(__dirname, "..", "server", "src", "main.ts");
+function serverEnv() {
+  const home = os.homedir(), sep = process.platform === "win32" ? ";" : ":";
+  const extra = process.platform === "win32"
+    ? [path.join(process.env.APPDATA || "", "npm"), path.join(home, ".local", "bin")]
+    : ["/opt/homebrew/bin", "/usr/local/bin", path.join(home, ".local", "bin"), path.join(home, ".npm-global", "bin"), path.join(home, ".bun", "bin")];
+  return { ...process.env, ELECTRON_RUN_AS_NODE: "1", ROUNDTABLE_CONFIG: path.join(app.getPath("userData"), "server.json"),
+           PATH: [process.env.PATH || "", ...extra].join(sep) };
+}
+function ensureServerConfig(share) {
+  const file = path.join(app.getPath("userData"), "server.json");
+  let c = {}; try { c = JSON.parse(fs.readFileSync(file, "utf8")); } catch { /* first run */ }
+  c.name ??= `Roundtable (${os.hostname()})`;
+  c.listen = { host: share ? "0.0.0.0" : "127.0.0.1", port: c.listen?.port ?? 7330 };
+  c.dataDir ??= path.join(app.getPath("userData"), "server-data");
+  c.providers ??= []; c.roles ??= {};
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, JSON.stringify(c, null, 2), { mode: 0o600 });
+  return c;
+}
+function startServer() {
+  if (serverChild) return;
+  serverChild = spawn(process.execPath, [serverMain(), "serve"], { env: serverEnv(), stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  const log = fs.createWriteStream(path.join(app.getPath("userData"), "server.log"), { flags: "a" });
+  serverChild.stdout.pipe(log); serverChild.stderr.pipe(log);
+  serverChild.on("exit", () => { serverChild = null; });
+}
+const health = (port) => new Promise((resolve) => {
+  http.get({ host: "127.0.0.1", port, path: "/api/health", timeout: 1500 }, (r) => { r.resume(); resolve(r.statusCode === 200); })
+    .on("error", () => resolve(false)).on("timeout", function () { this.destroy(); resolve(false); });
+});
+ipcMain.handle("local:use", async (_e, { share }) => {
+  const c = ensureServerConfig(!!share);
+  if (serverChild) { serverChild.kill(); await new Promise((r) => setTimeout(r, 600)); }
+  startServer();
+  for (let i = 0; i < 40 && !(await health(c.listen.port)); i++) await new Promise((r) => setTimeout(r, 250));
+  if (!(await health(c.listen.port))) throw new Error(`the built-in server did not start (is port ${c.listen.port} in use?)`);
+  const code = await new Promise((resolve, reject) => execFile(process.execPath, [serverMain(), "pair"], { env: serverEnv() },
+    (err, out) => err ? reject(err) : resolve(String(out).split(": ").pop().trim())));
+  const s = readSettings(); s.server = `http://127.0.0.1:${c.listen.port}`; s.localServer = true; s.shareServer = !!share; delete s.token; writeSettings(s);
+  const r = await request("POST", "/api/pair", { code, name: `${os.hostname()} (this computer)` });
+  if (r.status !== 200) throw new Error(r.body?.error || "pairing with the built-in server failed");
+  saveToken(r.body.token);
+  return true;
+});
+ipcMain.handle("local:state", () => ({ local: !!readSettings().localServer, share: !!readSettings().shareServer, running: !!serverChild }));
+app.on("will-quit", () => { if (serverChild) serverChild.kill(); });
+
 app.setName("Roundtable");
-app.whenReady().then(createWindow);
+if (process.env.ROUNDTABLE_PROFILE) app.setPath("userData", path.resolve(process.env.ROUNDTABLE_PROFILE));   // a separate profile (testing, or two setups)
+app.whenReady().then(() => { if (readSettings().localServer) startServer(); createWindow(); });
 app.on("window-all-closed", () => app.quit());

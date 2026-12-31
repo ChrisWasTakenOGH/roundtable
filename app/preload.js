@@ -11,4 +11,6 @@ contextBridge.exposeInMainWorld("rt", {
   ask: (id, body) => ipcRenderer.invoke("ask", { id, body }),
   onAsk: (f) => ipcRenderer.on("ask:event", (_e, m) => f(m)),
   open: (url) => ipcRenderer.invoke("open", url),
+  useThisComputer: (share) => ipcRenderer.invoke("local:use", { share }),
+  localState: () => ipcRenderer.invoke("local:state"),
 });

@@ -42,6 +42,13 @@ $("#pair-form").addEventListener("submit", async (e) => {
   } catch (err) { $("#pair-error").textContent = String(err.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
 });
 
+$("#use-here").onclick = async () => {
+  $("#pair-error").textContent = ""; $("#use-here").disabled = true; $("#use-here").textContent = "Starting…";
+  try { await rt.useThisComputer(false); await start(); if (!state.providers.length) view("accounts"); }
+  catch (err) { $("#pair-error").textContent = String(err.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""); }
+  finally { $("#use-here").disabled = false; $("#use-here").textContent = "Use this computer"; }
+};
+
 // ---------- rail
 function renderSpaces() {
   const nav = $("#spaces"); nav.replaceChildren();
