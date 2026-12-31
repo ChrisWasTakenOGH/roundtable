@@ -1,0 +1,4 @@
+{ "name": "Paper", "colors": { "bg": "#f6f2ea", "panel": "#efe9dd", "raised": "#ffffff", "ink": "#1f1d1a", "dim": "#6d675c",
+  "line": "#d9d1c1", "accent": "#c2412d", "good": "#4f7a46" },
+  "fonts": { "ui": "Inter, 'Noto Sans', system-ui, sans-serif", "display": "Georgia, 'Noto Serif', serif",
+             "mono": "'JetBrains Mono', ui-monospace, monospace" }, "radius": 10 }

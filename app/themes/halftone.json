@@ -1,0 +1,4 @@
+{ "name": "Halftone", "colors": { "bg": "#0a0a0b", "panel": "#121213", "raised": "#1a1a1a", "ink": "#e8e2d4", "dim": "#9a9588",
+  "line": "#33322e", "accent": "#ff4a42", "good": "#a9b58a" },
+  "fonts": { "ui": "'JetBrainsMono Nerd Font', 'JetBrains Mono', monospace", "display": "Leonardesca, 'JetBrainsMono Nerd Font', serif",
+             "mono": "'JetBrainsMono Nerd Font', 'JetBrains Mono', monospace" }, "radius": 4, "dots": true }

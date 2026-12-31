@@ -1,0 +1,11 @@
+{
+  "name": "roundtable-app",
+  "productName": "Roundtable",
+  "version": "0.1.0",
+  "description": "All your AIs at one table: the desktop app for a Roundtable server.",
+  "main": "main.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "45.8.3" }
+}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'">
+<title>Roundtable</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="pairing" class="screen" hidden>
+  <form id="pair-form" class="card pair">
+    <div class="mark" aria-hidden="true"></div>
+    <h1>Roundtable</h1>
+    <p class="lede">All your AIs at one table. Connect this app to your Roundtable server.</p>
+    <label>Server address<input id="pair-server" placeholder="http://192.168.1.10:7330" required autocomplete="off" spellcheck="false"></label>
+    <label>Pairing code<input id="pair-code" placeholder="ABCD-EFGH" required autocomplete="off" spellcheck="false"></label>
+    <p class="hint">On the server, run <code>roundtable-server pair</code> to get a code. It works once, for 10 minutes.</p>
+    <button class="primary" type="submit">Connect</button>
+    <p id="pair-error" class="error" role="alert"></p>
+  </form>
+</div>
+
+<div id="main" class="layout" hidden>
+  <aside class="rail">
+    <div class="brand"><div class="mark small" aria-hidden="true"></div><span>Roundtable</span></div>
+    <button id="new" class="primary wide" type="button">New question <kbd>Ctrl N</kbd></button>
+    <nav id="spaces" class="spaces" aria-label="Spaces"></nav>
+    <div class="label">Recent</div>
+    <nav id="threads" class="threads" aria-label="Recent threads"></nav>
+    <div class="rail-foot">
+      <button id="nav-models" class="ghost" type="button">Models &amp; usage</button>
+      <button id="nav-settings" class="ghost" type="button">Settings</button>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <header class="mbar"><button id="m-menu" class="ghost" type="button" aria-label="Menu">☰</button><span class="brand-s">Roundtable</span>
+      <button id="m-new" class="ghost" type="button">New</button></header>
+    <section id="view-chat" class="view">
+      <div id="empty" class="empty">
+        <div class="mark big" aria-hidden="true"></div>
+        <h1 id="hello">Ask the table</h1>
+        <p class="lede">One question. Roundtable splits it up, hands each part to the model that suits it best, and joins the answers.</p>
+        <div id="seats" class="seats"></div>
+      </div>
+      <div id="log" class="log" aria-live="polite"></div>
+      <form id="composer" class="composer">
+        <textarea id="prompt" rows="1" placeholder="Ask anything…" aria-label="Your question"></textarea>
+        <div class="controls">
+          <div class="seg" role="radiogroup" aria-label="Mode">
+            <button type="button" data-mode="auto" class="on" title="Cheapest model that suits each task">Auto</button>
+            <button type="button" data-mode="fast" title="Prefer local and fast models">Thrifty</button>
+            <button type="button" data-mode="deep" title="Prefer the strongest models">Deep</button>
+          </div>
+          <select id="only" aria-label="Model"><option value="">Any model</option></select>
+          <span id="space-chip" class="chip"></span>
+          <button id="send" class="primary" type="submit">Ask <kbd>Enter</kbd></button>
+        </div>
+      </form>
+    </section>
+
+    <section id="view-models" class="view page" hidden>
+      <h1>Models &amp; usage</h1>
+      <p class="lede">Every model the server knows, the jobs it takes, and what it used today. Change these on the server, in <code>server.json</code>.</p>
+      <div id="providers" class="providers"></div>
+      <h2>Last 7 days</h2>
+      <div id="usage" class="usage"></div>
+    </section>
+
+    <section id="view-settings" class="view page" hidden>
+      <h1>Settings</h1>
+      <div class="card form">
+        <label>Theme<select id="theme"></select></label>
+        <p class="hint">“desktop” follows your desktop's theme file (<code>~/.cache/rice/theme.json</code>) when there is one.</p>
+      </div>
+      <div class="card form">
+        <div class="row"><div><b>Server</b><div id="server-line" class="dim"></div></div>
+          <button id="unpair" class="ghost" type="button">Disconnect</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

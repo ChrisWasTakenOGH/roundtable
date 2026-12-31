@@ -1,0 +1,14 @@
+# User service: copy to ~/.config/systemd/user/, then: systemctl --user enable --now roundtable
+# (run `loginctl enable-linger $USER` once so it keeps running when you log out)
+[Unit]
+Description=Roundtable server
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/env node %h/roundtable/server/src/main.ts serve
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

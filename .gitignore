@@ -1,0 +1,7 @@
+node_modules/
+*.key
+*.token
+*.secret
+server.json
+.env
+dist/

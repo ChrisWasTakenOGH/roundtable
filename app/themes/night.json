@@ -1,0 +1,4 @@
+{ "name": "Night", "colors": { "bg": "#0b0c0e", "panel": "#121418", "raised": "#1a1d22", "ink": "#e9e6df", "dim": "#9a978f",
+  "line": "#2a2d33", "accent": "#ff5a4e", "good": "#8fbf8a" },
+  "fonts": { "ui": "Inter, 'Noto Sans', system-ui, sans-serif", "display": "'JetBrainsMono Nerd Font', 'JetBrains Mono', monospace",
+             "mono": "'JetBrainsMono Nerd Font', 'JetBrains Mono', ui-monospace, monospace" }, "radius": 10 }

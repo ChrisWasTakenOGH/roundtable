@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Roundtable
+GenericName=AI hub
+Comment=All your AIs at one table
+Exec=roundtable %U
+Icon=roundtable
+Categories=Utility;Development;
+StartupWMClass=Roundtable
+Terminal=false

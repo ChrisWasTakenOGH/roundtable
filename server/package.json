@@ -1,0 +1,11 @@
+{
+  "name": "roundtable-server",
+  "version": "0.1.0",
+  "description": "Roundtable server: one prompt, routed to the best of your AI subscriptions, API keys and local models.",
+  "type": "module",
+  "bin": { "roundtable-server": "src/main.ts" },
+  "engines": { "node": ">=22.18" },
+  "license": "MIT",
+  "private": true,
+  "scripts": { "start": "node src/main.ts serve", "check": "node src/main.ts check", "test": "node --test test/*.test.ts" }
+}

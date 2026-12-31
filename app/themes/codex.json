@@ -1,0 +1,4 @@
+{ "name": "Codex (notebook)", "colors": { "bg": "#efe4cc", "panel": "#e6d8ba", "raised": "#f6eedb", "ink": "#3a2a1a", "dim": "#7a6347",
+  "line": "#cdb48a", "accent": "#8c2f1b", "good": "#5d6b3a" },
+  "fonts": { "ui": "'EB Garamond', Georgia, serif", "display": "Leonardesca, 'EB Garamond', Georgia, serif",
+             "mono": "'JetBrains Mono', ui-monospace, monospace" }, "radius": 3 }
