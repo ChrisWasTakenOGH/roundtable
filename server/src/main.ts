@@ -111,12 +111,15 @@ async function main() {
     for (const p of cfg.providers) {
       const t0 = Date.now();
       try {
-        const r = await table.call(p, { system: "Reply with exactly: ok", prompt: "Say ok.", maxTokens: 20 });
+        const r = await table.call(p, { system: "Reply with exactly: ok", prompt: "Say ok.", maxTokens: 600 });
         console.log(`✓ ${p.id.padEnd(16)} ${String(Date.now() - t0).padStart(6)} ms  ${r.text.trim().slice(0, 40)}`);
       } catch (e) {
         console.log(`✗ ${p.id.padEnd(16)} ${(e as Error).message.slice(0, 160)}`);
       }
     }
+  } else if (cmd === "plan") {
+    const pl = await table.plan({ prompt: args.join(" "), space: cfg.spaces[0].id, history: [], mode: "auto" });
+    console.log(`${pl.by}: ${pl.tasks.map((t) => t.role).join(", ")} | ${pl.why}`);
   } else if (cmd === "ask") {
     const out = await table.ask({ prompt: args.join(" "), space: cfg.spaces[0].id, history: [], mode: "auto" }, (e) => {
       if (e.type === "plan") console.error(`plan (${e.plan.by}): ${e.plan.tasks.map((t) => t.role).join(", ")}: ${e.plan.why}`);

@@ -34,12 +34,13 @@ async function openai(p: ProviderConf, c: Call): Promise<Result> {
   if (key) headers.authorization = `Bearer ${key}`;
   const url = (p.baseUrl ?? "http://127.0.0.1:11434/v1").replace(/\/$/, "") + "/chat/completions";
   const body: any = {
-    model: p.model, max_tokens: c.maxTokens ?? 2048, stream: true, stream_options: { include_usage: true },
-    messages: [{ role: "system", content: c.system }, { role: "user", content: c.prompt }],
+    model: p.model, max_tokens: c.maxTokens ?? 2048, stream: p.stream !== false, stream_options: p.stream !== false ? { include_usage: true } : undefined,
+    messages: [{ role: "system", content: c.system }, { role: "user", content: c.prompt }], ...(p.extraBody ?? {}),
   };
   const timeoutMs = (p.timeoutSec ?? 300) * 1000;
   let text = "", tin = 0, tout = 0;
   try {
+    if (p.stream === false) throw new Error("no streaming");
     for await (const data of sse({ url, headers, body, caFile: p.caFile, timeoutMs, signal: c.signal })) {
       if (data === "[DONE]") break;
       const o = JSON.parse(data);
@@ -49,12 +50,14 @@ async function openai(p: ProviderConf, c: Call): Promise<Result> {
     }
   } catch (e) {
     if (text) throw e;
+    void e;
     // some servers and gateways do not stream: ask once more without it
     const o = await json({ url, headers, body: { ...body, stream: false, stream_options: undefined }, caFile: p.caFile, timeoutMs, signal: c.signal });
     text = o.choices?.[0]?.message?.content ?? "";
     c.onDelta?.(text);
     tin = o.usage?.prompt_tokens ?? 0; tout = o.usage?.completion_tokens ?? 0;
   }
+  if (!text.trim()) throw new Error("empty reply (a thinking model may have run out of room): passing it on");
   return { text, tokensIn: tin || approx(c.system + c.prompt), tokensOut: tout || approx(text) };
 }
 

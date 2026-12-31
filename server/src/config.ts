@@ -27,6 +27,10 @@ export interface ProviderConf {
   limits?: { callsPerDay?: number; tokensPerDay?: number };
   timeoutSec?: number;
   extraHeaders?: Record<string, string>;
+  /** openai: false for servers that cannot stream (the request is then made once, without streaming). */
+  stream?: boolean;
+  /** openai: extra fields merged into every request, e.g. {"chat_template_kwargs": {"enable_thinking": false}}. */
+  extraBody?: Record<string, unknown>;
   enabled?: boolean;
 }
 

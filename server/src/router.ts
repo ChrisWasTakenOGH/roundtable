@@ -26,9 +26,11 @@ export interface Ask { prompt: string; space: string; history: { role: string; t
 const WORKER_ROLES = ["quick", "reason", "code", "research"] as const;
 
 const ROUTER_SYSTEM = `You are the router of a team of AI models. Read the user's request and plan who does what.
-Roles:
-- quick: short facts, rewording, small questions, simple drafts. Cheapest.
-- reason: hard thinking, planning, analysis, math, careful writing.
+Roles (prefer the cheapest role that can do the job well):
+- quick: the DEFAULT. Brainstorming, naming, ideas, drafts, emails, summaries, rewording, explanations, how-tos, general
+  questions and everyday advice. Cheapest.
+- reason: ONLY for genuinely hard work: multi-step logic or math, careful plans with real trade-offs, deep expert analysis,
+  long important documents. If in doubt, choose quick.
 - code: writing, fixing or explaining code and commands.
 - research: anything needing current or outside facts from the web (news, prices, products, people, "latest", sources).
 Rules: use as FEW tasks as possible. One task is normal. Split only when parts are truly independent (for example research a
