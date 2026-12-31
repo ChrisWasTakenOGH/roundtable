@@ -4,6 +4,7 @@ import type { Config, ProviderConf, Role } from "./config.ts";
 import { run, type Result } from "./providers.ts";
 import type { Store } from "./store.ts";
 import { Accounts } from "./accounts.ts";
+import { Local } from "./local.ts";
 
 export interface Task { id: string; role: Exclude<Role, "router" | "write">; prompt: string; }
 export interface Plan { tasks: Task[]; join: boolean; why: string; by: string; }
@@ -62,14 +63,18 @@ export class Table {
   cfg: Config;
   store: Store;
   accounts: Accounts;
-  constructor(cfg: Config, store: Store) { this.cfg = cfg; this.store = store; this.accounts = new Accounts(cfg.dataDir); }
+  local: Local;
+  constructor(cfg: Config, store: Store) { this.cfg = cfg; this.store = store; this.accounts = new Accounts(cfg.dataDir); this.local = new Local(cfg.dataDir); }
 
   /** Configured providers, then those from accounts connected in the app. */
   all(): { providers: ProviderConf[]; roles: Partial<Record<Role, string[]>> } {
-    const extra = this.accounts.providers(), roles: Partial<Record<Role, string[]>> = {};
-    for (const r of new Set([...Object.keys(this.cfg.roles), ...Object.keys(extra.roles)]) as Set<Role>)
-      roles[r] = [...(this.cfg.roles[r] ?? []), ...(extra.roles[r] ?? [])];
-    return { providers: [...this.cfg.providers, ...extra.providers], roles };
+    const extra = this.accounts.providers(), loc = this.local.providers(), roles: Partial<Record<Role, string[]>> = {};
+    for (const r of new Set([...Object.keys(this.cfg.roles), ...Object.keys(extra.roles), ...Object.keys(loc.roles)]) as Set<Role>) {
+      // free local models added in the app go first for routing and quick work; elsewhere your configured order wins
+      const mine = loc.roles[r] ?? [], front = r === "router" || r === "quick";
+      roles[r] = [...(front ? mine : []), ...(this.cfg.roles[r] ?? []), ...(front ? [] : mine), ...(extra.roles[r] ?? [])];
+    }
+    return { providers: [...this.cfg.providers, ...loc.providers, ...extra.providers], roles };
   }
 
   provider(id: string) { return this.all().providers.find((p) => p.id === id); }

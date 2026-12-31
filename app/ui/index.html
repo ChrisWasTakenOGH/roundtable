@@ -28,7 +28,7 @@
     <div class="label">Recent</div>
     <nav id="threads" class="threads" aria-label="Recent threads"></nav>
     <div class="rail-foot">
-      <button id="nav-accounts" class="ghost" type="button">Accounts</button>
+      <button id="nav-accounts" class="ghost" type="button">Connections</button>
       <button id="nav-models" class="ghost" type="button">Models &amp; usage</button>
       <button id="nav-settings" class="ghost" type="button">Settings</button>
     </div>
@@ -69,10 +69,23 @@
     </section>
 
     <section id="view-accounts" class="view page" hidden>
-      <h1>Accounts</h1>
+      <h1>Connections</h1>
       <p class="lede">Bring your subscriptions to the table. You sign in with each company's own page, and Roundtable uses the plan you already
         pay for. No API keys, no extra bills.</p>
       <div id="accounts" class="providers"></div>
+      <h2>Local models</h2>
+      <p class="lede">Models running on your own computers are free. Roundtable finds Ollama, LM Studio, llama.cpp, vLLM, Jan and other
+        OpenAI-compatible servers.</p>
+      <div id="local-saved" class="providers"></div>
+      <div class="connect">
+        <button id="lm-find" type="button">Find local models</button>
+        <form id="lm-addr" class="row start"><input id="lm-address" placeholder="Or type an address, e.g. 192.168.1.20 or mybox:11434" spellcheck="false" autocomplete="off">
+          <input id="lm-key" placeholder="Key, if it needs one" type="password" autocomplete="off"><button type="submit">Look there</button></form>
+        <button id="lm-net" class="ghost" type="button" title="Checks every address on the server's own network for model servers">Scan my network</button>
+      </div>
+      <p id="lm-state" class="dim small"></p>
+      <div id="lm-found"></div>
+
       <h2>Connect an account</h2>
       <div id="kinds" class="connect"></div>
       <div id="signin" class="card signin" hidden>

@@ -28,7 +28,7 @@ function show(which) {
 function view(name) {
   for (const v of ["chat", "models", "settings", "accounts"]) $(`#view-${v}`).hidden = v !== name;
   if (name === "models") loadModels();
-  if (name === "accounts") loadAccounts();
+  if (name === "accounts") { loadAccounts(); loadLocal(); }
   if (name === "settings") loadSettings();
 }
 
@@ -291,12 +291,65 @@ async function loadSettings() {
 }
 $("#unpair").onclick = async () => { await rt.unpair(); show("pairing"); };
 
+// ---------- local models: find them, tick the ones you want, add
+const JOBS = ["router", "quick", "reason", "code", "write"];
+async function loadLocal() {
+  const { servers } = await api("GET", "/api/local");
+  const box = $("#local-saved"); box.replaceChildren();
+  for (const s of servers) {
+    const c = el("div", "card provider");
+    const row = el("div", "row"); row.append(el("b", "", s.label), el("span", "chip ok", "free"));
+    const rm = el("button", "ghost", "Remove"); rm.type = "button";
+    rm.onclick = async () => { await api("DELETE", `/api/local/${s.id}`); refresh(); };
+    c.append(row, el("div", "dim small", s.models.map((m) => m.model).join(", ")), rm);
+    box.append(c);
+  }
+}
+async function findLocal(body, what) {
+  $("#lm-state").textContent = what; $("#lm-found").replaceChildren();
+  let found;
+  try { ({ found } = await api("POST", "/api/local/scan", body)); } catch (e) { $("#lm-state").textContent = e.message; return; }
+  $("#lm-state").textContent = found.length ? `Found ${found.length} model server${found.length > 1 ? "s" : ""}. Tick the models you want and pick their jobs.`
+    : "No model servers found there. Is Ollama or LM Studio running, and reachable from the server?";
+  for (const f of found) {
+    const card = el("div", "card found");
+    card.append(el("h3", "", `${f.server} · ${f.baseUrl.replace(/^https?:\/\//, "").replace(/\/v1$/, "")}`));
+    const list = el("div", "found-list");
+    for (const m of f.models) {
+      const r = el("div", "found-row");
+      const cb = el("input"); cb.type = "checkbox"; cb.checked = m.roles.length > 0;
+      const name = el("label", "", ""); name.append(cb, el("b", "", " " + m.model), el("span", "dim small", ` · ${m.size}`));
+      const jobs = el("div", "jobs");
+      for (const j of JOBS) {
+        const b = el("button", "chip" + (m.roles.includes(j) ? " on" : ""), ROLE[j]); b.type = "button"; b.dataset.job = j;
+        b.onclick = () => { b.classList.toggle("on"); cb.checked = true; };
+        jobs.append(b);
+      }
+      r.dataset.model = m.model; r.append(name, jobs); list.append(r);
+    }
+    const add = el("button", "primary", "Add to the table"); add.type = "button";
+    add.onclick = async () => {
+      const models = [...list.children].filter((r) => r.querySelector("input").checked)
+        .map((r) => ({ model: r.dataset.model, roles: [...r.querySelectorAll(".chip.on")].map((b) => b.dataset.job) }));
+      try {
+        await api("POST", "/api/local", { baseUrl: f.baseUrl, models, key: body.key || undefined });
+        card.replaceChildren(el("p", "", `Added ${models.length} model${models.length > 1 ? "s" : ""}. They're at the table now.`)); refresh();
+      } catch (e) { add.textContent = e.message; }
+    };
+    card.append(list, add);
+    $("#lm-found").append(card);
+  }
+}
+$("#lm-find").onclick = () => findLocal({}, "Looking on the server for local model apps…");
+$("#lm-net").onclick = () => findLocal({ network: true }, "Checking the server's network for model servers. This takes up to a minute…");
+$("#lm-addr").addEventListener("submit", (e) => { e.preventDefault(); findLocal({ address: $("#lm-address").value, key: $("#lm-key").value }, "Looking there…"); });
+
 // ---------- accounts: sign in with each company's own page
 let signin = null;
 async function loadAccounts() {
   const { accounts, kinds } = await api("GET", "/api/accounts");
   const box = $("#accounts"); box.replaceChildren();
-  const builtIn = state.providers.filter((p) => !p.account && p.enabled);
+  const builtIn = state.providers.filter((p) => !p.account && p.enabled && p.cost !== "local");
   for (const p of builtIn) {
     const c = el("div", "card provider");
     c.append(el("b", "", p.label), el("div", "dim small", p.cost === "local" ? "On your own hardware · free" : "Set up on the server"));
@@ -319,7 +372,7 @@ async function loadAccounts() {
 }
 async function refresh() {
   const { providers } = await api("GET", "/api/providers"); state.providers = providers;
-  fillModels(); loadAccounts();
+  fillModels(); loadAccounts(); loadLocal();
 }
 async function startSignin(kind) {
   const base = kind.id === "claude" ? "My Claude" : "My ChatGPT";

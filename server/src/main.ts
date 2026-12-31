@@ -7,6 +7,7 @@ import { configPath, load, ROLES } from "./config.ts";
 import { type Ask, type Event, Table } from "./router.ts";
 import { Store } from "./store.ts";
 import { KINDS, type Kind } from "./accounts.ts";
+import { scan, probe, suggest } from "./local.ts";
 
 const VERSION = "0.1.0";
 const cfg = load();
@@ -68,6 +69,23 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
     try { return send(res, 200, await table.accounts.start(b.kind as Kind, String(b.label ?? "").slice(0, 40))); }
     catch (e) { return send(res, 502, { error: (e as Error).message }); }
   }
+  if (p === "/api/local" && req.method === "GET") return send(res, 200, { servers: table.local.list().map(({ keyFile, ...s }) => ({ ...s, hasKey: !!keyFile })) });
+  if (p === "/api/local/scan" && req.method === "POST") {
+    const b = await body(req);
+    return send(res, 200, { found: await scan({ address: typeof b.address === "string" ? b.address : undefined, network: b.network === true }) });
+  }
+  if (p === "/api/local" && req.method === "POST") {
+    const b = await body(req);
+    const models = Array.isArray(b.models) ? b.models.map((m: any) => ({ model: String(m.model ?? ""),
+      roles: (Array.isArray(m.roles) ? m.roles : suggest(String(m.model ?? "")).roles).filter((r: string) => ROLES.includes(r as any)) })) : [];
+    if (!models.length) return send(res, 400, { error: "pick at least one model" });
+    const ids = await probe(String(b.baseUrl ?? ""), typeof b.key === "string" && b.key ? b.key : undefined);
+    if (!ids) return send(res, 400, { error: "no model server answered at that address" });
+    try { return send(res, 200, { saved: table.local.add({ baseUrl: String(b.baseUrl), label: String(b.label ?? "").slice(0, 40), key: b.key || undefined, models }) }); }
+    catch (e) { return send(res, 400, { error: (e as Error).message }); }
+  }
+  const lm = p.match(/^\/api\/local\/(local-[0-9a-f]{6})$/);
+  if (lm && req.method === "DELETE") return send(res, table.local.remove(lm[1]) ? 200 : 404, {});
   const am = p.match(/^\/api\/accounts\/([a-z]+-[0-9a-f]{6})(\/code|\/login)?$/);
   if (am && am[2] === "/code" && req.method === "POST") {
     const b = await body(req);
