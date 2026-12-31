@@ -32,6 +32,9 @@ export interface ProviderConf {
   /** openai: extra fields merged into every request, e.g. {"chat_template_kwargs": {"enable_thinking": false}}. */
   extraBody?: Record<string, unknown>;
   enabled?: boolean;
+  /** CLI providers: the folder holding this account's login (set for accounts connected from the app). */
+  configDir?: string;
+  account?: string;
 }
 
 export interface SpaceConf { id: string; label: string; notes?: string; }

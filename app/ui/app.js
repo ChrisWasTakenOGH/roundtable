@@ -26,8 +26,9 @@ function show(which) {
   $("#main").hidden = which === "pairing";
 }
 function view(name) {
-  for (const v of ["chat", "models", "settings"]) $(`#view-${v}`).hidden = v !== name;
+  for (const v of ["chat", "models", "settings", "accounts"]) $(`#view-${v}`).hidden = v !== name;
   if (name === "models") loadModels();
+  if (name === "accounts") loadAccounts();
   if (name === "settings") loadSettings();
 }
 
@@ -240,6 +241,7 @@ $("#m-new").onclick = newThread;
 $("#m-menu").onclick = () => document.body.classList.toggle("rail-open");
 $("#main").addEventListener("click", (e) => { if (e.target.closest(".rail button")) document.body.classList.remove("rail-open"); });
 $("#nav-models").onclick = () => view("models");
+$("#nav-accounts").onclick = () => view("accounts");
 $("#nav-settings").onclick = () => view("settings");
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === "n") { e.preventDefault(); newThread(); }
@@ -289,6 +291,81 @@ async function loadSettings() {
 }
 $("#unpair").onclick = async () => { await rt.unpair(); show("pairing"); };
 
+// ---------- accounts: sign in with each company's own page
+let signin = null;
+async function loadAccounts() {
+  const { accounts, kinds } = await api("GET", "/api/accounts");
+  const box = $("#accounts"); box.replaceChildren();
+  const builtIn = state.providers.filter((p) => !p.account && p.enabled);
+  for (const p of builtIn) {
+    const c = el("div", "card provider");
+    c.append(el("b", "", p.label), el("div", "dim small", p.cost === "local" ? "On your own hardware · free" : "Set up on the server"));
+    box.append(c);
+  }
+  for (const a of accounts) {
+    const c = el("div", "card provider");
+    const row = el("div", "row"); row.append(el("b", "", a.label), el("span", "chip " + (a.connected ? "ok" : "warn"), a.connected ? "connected" : "signed out"));
+    const rm = el("button", "ghost", "Remove"); rm.type = "button";
+    rm.onclick = async () => { if (confirm(`Remove ${a.label}? Roundtable will sign out of it.`)) { await api("DELETE", `/api/accounts/${a.id}`); refresh(); } };
+    c.append(row, el("div", "dim small", a.kind === "claude" ? "Haiku, Sonnet and Opus seats" : "Codex seat (code and reasoning)"), rm);
+    box.append(c);
+  }
+  const k = $("#kinds"); k.replaceChildren();
+  for (const kind of kinds) {
+    const b = el("button", "", `Connect ${kind.name}`); b.type = "button";
+    b.onclick = () => startSignin(kind);
+    k.append(b);
+  }
+}
+async function refresh() {
+  const { providers } = await api("GET", "/api/providers"); state.providers = providers;
+  fillModels(); loadAccounts();
+}
+async function startSignin(kind) {
+  const base = kind.id === "claude" ? "My Claude" : "My ChatGPT";
+  const taken = new Set(state.providers.map((p) => p.label.split(" · ")[0]));
+  let label = base; for (let i = 2; taken.has(label); i++) label = `${base} ${i}`;
+  $("#signin").hidden = false; $("#si-title").textContent = `Connecting ${kind.name}…`; $("#si-state").textContent = "Starting the sign-in on the server…";
+  $("#si-code").hidden = $("#si-copy").hidden = $("#si-paste").hidden = true;
+  try {
+    signin = await api("POST", "/api/accounts", { kind: kind.id, label });
+  } catch (e) { $("#si-state").textContent = e.message; return; }
+  $("#si-how").textContent = signin.how;
+  $("#si-open").onclick = () => rt.open(signin.url);
+  if (signin.code) { $("#si-code").hidden = $("#si-copy").hidden = false; $("#si-code").textContent = signin.code;
+                     $("#si-copy").onclick = () => navigator.clipboard.writeText(signin.code); }
+  if (signin.paste) $("#si-paste").hidden = false;
+  $("#si-state").textContent = "Waiting for you to finish signing in…";
+  poll(signin.id);
+}
+async function poll(id) {
+  while (signin?.id === id) {
+    const r = await api("GET", `/api/accounts/${id}/login`);
+    if (r.state === "done") { $("#si-state").textContent = "Connected. It's at the table now."; signin = null; setTimeout(() => ($("#signin").hidden = true), 2500); refresh(); return; }
+    if (r.state === "failed") { $("#si-state").textContent = "That didn't work: " + (r.error || "sign-in failed") + ". Try again."; signin = null; return; }
+    await new Promise((res) => setTimeout(res, 2000));
+  }
+}
+$("#si-paste").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!signin) return;
+  try { await api("POST", `/api/accounts/${signin.id}/code`, { code: $("#si-input").value }); $("#si-input").value = ""; $("#si-state").textContent = "Checking the code…"; }
+  catch (err) { $("#si-state").textContent = err.message; }
+});
+$("#si-cancel").onclick = async () => { if (signin) await api("DELETE", `/api/accounts/${signin.id}`).catch(() => {}); signin = null; $("#signin").hidden = true; };
+
+function fillModels() {
+  const only = $("#only"); const keep = only.value;
+  only.replaceChildren(Object.assign(el("option", "", "Any model"), { value: "" }));
+  for (const p of state.providers.filter((p) => p.enabled)) { const o = el("option", "", p.label); o.value = p.id; only.append(o); }
+  only.value = keep;
+  const seats = $("#seats"); seats.replaceChildren();
+  for (const p of state.providers.filter((p) => p.enabled)) {
+    const c = el("div", "seat-card"); c.append(el("span", "dot"), el("b", "", p.label), el("span", "dim small", p.roles.map((r) => ROLE[r]).join(" · ")));
+    seats.append(c);
+  }
+}
+
 // ---------- start
 async function start() {
   await applyTheme();
@@ -304,13 +381,7 @@ async function start() {
     show("main"); $("#hello").textContent = "Can't reach the server"; return;
   }
   show("main");
-  const only = $("#only");
-  for (const p of state.providers.filter((p) => p.enabled)) { const o = el("option", "", p.label); o.value = p.id; only.append(o); }
-  const seats = $("#seats"); seats.replaceChildren();
-  for (const p of state.providers.filter((p) => p.enabled)) {
-    const c = el("div", "seat-card"); c.append(el("span", "dot"), el("b", "", p.label), el("span", "dim small", p.roles.map((r) => ROLE[r]).join(" · ")));
-    seats.append(c);
-  }
+  fillModels();
   renderSpaces();
   newThread();
 }

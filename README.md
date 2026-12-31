@@ -38,6 +38,11 @@ limits. Roundtable puts them all behind one prompt box and spends them wisely:
 | Your ChatGPT plan | [Codex](https://github.com/openai/codex) CLI, logged in on the server | `codex` |
 | Gemini | [Gemini CLI](https://github.com/google-gemini/gemini-cli), logged in on the server | `gemini-cli` |
 
+**Connect accounts from the app.** Open *Accounts* and press *Connect Claude* or *Connect ChatGPT*. Roundtable starts the
+company's own sign-in on your server (Claude Code's `claude auth login`, Codex's device-code login) and shows you the link
+and code. You sign in on their real page, and the account joins the table with its own seats. Each account keeps its login in
+its own folder, so you can connect more than one. No API keys and no extra billing: it uses the plan you already pay for.
+
 Subscription CLIs run with no file, shell or MCP tools. Only web search and fetch are allowed, and only for research. Use
 your subscriptions for your own questions, as their terms allow. Don't use them to serve other people.
 
@@ -74,7 +79,7 @@ node ~/roundtable/server/src/main.ts serve      # or install server/systemd/roun
 node ~/roundtable/server/src/main.ts pair       # prints a one-time pairing code
 ```
 
-For subscription CLIs, install them on the server and log in once (`claude`, `codex login`, `gemini`).
+For subscriptions, install the CLIs on the server (`npm i -g @anthropic-ai/claude-code @openai/codex`), then connect the accounts from the app's *Accounts* page.
 
 **Desktop app** (Linux today; macOS and Windows builds next):
 

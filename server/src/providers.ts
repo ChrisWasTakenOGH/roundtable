@@ -82,10 +82,11 @@ async function anthropic(p: ProviderConf, c: Call): Promise<Result> {
 }
 
 /** Run a CLI and hand each stdout line to `line`. The prompt goes in on stdin or as the last argument. */
-function cli(cmd: string, args: string[], c: Call, timeoutSec: number, line: (l: string) => void, stdin?: string): Promise<string> {
+function cli(cmd: string, args: string[], c: Call, timeoutSec: number, line: (l: string) => void, stdin?: string,
+             env: Record<string, string> = {}): Promise<string> {
   fs.mkdirSync(c.workDir, { recursive: true, mode: 0o700 });
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd: c.workDir, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1" } });
+    const child = spawn(cmd, args, { cwd: c.workDir, stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, NO_COLOR: "1", ...env } });
     let out = "", err = "", buf = "";
     const timer = setTimeout(() => child.kill("SIGTERM"), timeoutSec * 1000);
     c.signal?.addEventListener("abort", () => child.kill("SIGTERM"), { once: true });
@@ -126,7 +127,7 @@ async function claudeCode(p: ProviderConf, c: Call): Promise<Result> {
       tin = (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
       tout = u.output_tokens ?? 0;
     }
-  }, c.prompt);
+  }, c.prompt, p.configDir ? { CLAUDE_CONFIG_DIR: p.configDir } : {});
   if (failed) throw new Error(`claude: ${failed.slice(0, 300)}`);
   // the result holds the last turn only; streamed text holds every turn. Prefer the final answer when both exist.
   const out = final || text;
@@ -135,7 +136,7 @@ async function claudeCode(p: ProviderConf, c: Call): Promise<Result> {
 }
 
 async function codex(p: ProviderConf, c: Call): Promise<Result> {
-  const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never"];
+  const args = ["exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--color", "never", "--ephemeral"];
   if (p.model) args.push("-m", p.model);
   args.push(`${c.system}\n\n---\n\n${c.prompt}`);
   let text = "", tin = 0, tout = 0;
@@ -148,7 +149,9 @@ async function codex(p: ProviderConf, c: Call): Promise<Result> {
     }
     const u = o.usage ?? o.msg?.info?.total_token_usage;
     if (u) { tin = u.input_tokens ?? tin; tout = u.output_tokens ?? tout; }
-  });
+    if (o.type === "error" || o.type === "turn.failed") throw new Error(o.message ?? o.error?.message ?? "codex failed");
+  }, undefined, p.configDir ? { CODEX_HOME: p.configDir } : {});
+  if (!text.trim()) throw new Error("codex gave no answer");
   return { text, tokensIn: tin || approx(c.system + c.prompt), tokensOut: tout || approx(text) };
 }
 

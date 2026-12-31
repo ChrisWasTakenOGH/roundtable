@@ -28,6 +28,7 @@
     <div class="label">Recent</div>
     <nav id="threads" class="threads" aria-label="Recent threads"></nav>
     <div class="rail-foot">
+      <button id="nav-accounts" class="ghost" type="button">Accounts</button>
       <button id="nav-models" class="ghost" type="button">Models &amp; usage</button>
       <button id="nav-settings" class="ghost" type="button">Settings</button>
     </div>
@@ -65,6 +66,25 @@
       <div id="providers" class="providers"></div>
       <h2>Last 7 days</h2>
       <div id="usage" class="usage"></div>
+    </section>
+
+    <section id="view-accounts" class="view page" hidden>
+      <h1>Accounts</h1>
+      <p class="lede">Bring your subscriptions to the table. You sign in with each company's own page, and Roundtable uses the plan you already
+        pay for. No API keys, no extra bills.</p>
+      <div id="accounts" class="providers"></div>
+      <h2>Connect an account</h2>
+      <div id="kinds" class="connect"></div>
+      <div id="signin" class="card signin" hidden>
+        <h3 id="si-title"></h3>
+        <p id="si-how" class="dim"></p>
+        <div class="row start"><button id="si-open" class="primary" type="button">Open sign-in page</button>
+          <span id="si-code" class="bigcode" hidden></span><button id="si-copy" class="ghost" type="button" hidden>Copy code</button></div>
+        <form id="si-paste" class="row start" hidden><input id="si-input" placeholder="Paste the code from the sign-in page" autocomplete="off" spellcheck="false">
+          <button class="primary" type="submit">Finish</button></form>
+        <p id="si-state" class="dim small"></p>
+        <button id="si-cancel" class="ghost" type="button">Cancel</button>
+      </div>
     </section>
 
     <section id="view-settings" class="view page" hidden>

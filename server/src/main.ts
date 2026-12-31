@@ -6,6 +6,7 @@ import https from "node:https";
 import { configPath, load, ROLES } from "./config.ts";
 import { type Ask, type Event, Table } from "./router.ts";
 import { Store } from "./store.ts";
+import { KINDS, type Kind } from "./accounts.ts";
 
 const VERSION = "0.1.0";
 const cfg = load();
@@ -32,9 +33,10 @@ function tooMany(ip: string) {  // pairing: at most 5 tries a minute from one ad
 }
 
 function providersView() {
-  return cfg.providers.map((p) => ({
+  const { providers, roles } = table.all();
+  return providers.map((p) => ({
     id: p.id, label: p.label ?? p.id, type: p.type, model: p.model ?? null, cost: p.cost, web: !!p.web, enabled: p.enabled !== false,
-    roles: ROLES.filter((r) => cfg.roles[r]?.includes(p.id)), today: store.usedToday(p.id), limits: p.limits ?? {},
+    roles: ROLES.filter((r) => roles[r]?.includes(p.id)), today: store.usedToday(p.id), limits: p.limits ?? {}, account: p.account ?? null,
     underLimit: table.underLimit(p),
   }));
 }
@@ -54,7 +56,29 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
   if (!dev) return send(res, 401, { error: "not paired" });
 
   if (p === "/api/me") return send(res, 200, { device: dev, name: cfg.name, version: VERSION, spaces: cfg.spaces.map(({ id, label }) => ({ id, label })) });
-  if (p === "/api/providers") return send(res, 200, { providers: providersView(), roles: cfg.roles });
+  if (p === "/api/providers") return send(res, 200, { providers: providersView(), roles: table.all().roles });
+  if (p === "/api/accounts" && req.method === "GET") {
+    const list = await Promise.all(table.accounts.list().map(async (a) => ({ id: a.id, kind: a.kind, label: a.label, created: a.created,
+                                                                               connected: await table.accounts.status(a) })));
+    return send(res, 200, { accounts: list, kinds: Object.entries(KINDS).map(([id, k]) => ({ id, name: k.name, how: k.how })) });
+  }
+  if (p === "/api/accounts" && req.method === "POST") {
+    const b = await body(req);
+    if (!(b.kind in KINDS)) return send(res, 400, { error: "unknown account kind" });
+    try { return send(res, 200, await table.accounts.start(b.kind as Kind, String(b.label ?? "").slice(0, 40))); }
+    catch (e) { return send(res, 502, { error: (e as Error).message }); }
+  }
+  const am = p.match(/^\/api\/accounts\/([a-z]+-[0-9a-f]{6})(\/code|\/login)?$/);
+  if (am && am[2] === "/code" && req.method === "POST") {
+    const b = await body(req);
+    return table.accounts.paste(am[1], String(b.code ?? "")) ? send(res, 200, {}) : send(res, 409, { error: "that sign-in is not waiting for a code" });
+  }
+  if (am && am[2] === "/login") return send(res, 200, table.accounts.login(am[1]) ?? { state: "unknown" });
+  if (am && !am[2] && req.method === "DELETE") {
+    const pending = table.accounts.login(am[1])?.state === "waiting";
+    table.accounts.cancel(am[1]);
+    return send(res, table.accounts.remove(am[1]) || pending ? 200 : 404, {});
+  }
   if (p === "/api/usage") return send(res, 200, { usage: store.usage(Number(url.searchParams.get("days") ?? 7)) });
   if (p === "/api/threads" && req.method === "GET") return send(res, 200, { threads: store.threads(url.searchParams.get("space") ?? undefined) });
   const m = p.match(/^\/api\/threads\/([0-9a-f-]{36})$/);
@@ -108,7 +132,7 @@ async function main() {
   } else if (cmd === "revoke") {
     console.log(store.revoke(Number(args[0])) ? "revoked" : "no such device");
   } else if (cmd === "check") {
-    for (const p of cfg.providers) {
+    for (const p of table.all().providers) {
       const t0 = Date.now();
       try {
         const r = await table.call(p, { system: "Reply with exactly: ok", prompt: "Say ok.", maxTokens: 600 });

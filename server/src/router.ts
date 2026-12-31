@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Config, ProviderConf, Role } from "./config.ts";
 import { run, type Result } from "./providers.ts";
 import type { Store } from "./store.ts";
+import { Accounts } from "./accounts.ts";
 
 export interface Task { id: string; role: Exclude<Role, "router" | "write">; prompt: string; }
 export interface Plan { tasks: Task[]; join: boolean; why: string; by: string; }
@@ -60,13 +61,23 @@ export function guessRole(prompt: string): Task["role"] {
 export class Table {
   cfg: Config;
   store: Store;
-  constructor(cfg: Config, store: Store) { this.cfg = cfg; this.store = store; }
+  accounts: Accounts;
+  constructor(cfg: Config, store: Store) { this.cfg = cfg; this.store = store; this.accounts = new Accounts(cfg.dataDir); }
 
-  provider(id: string) { return this.cfg.providers.find((p) => p.id === id); }
+  /** Configured providers, then those from accounts connected in the app. */
+  all(): { providers: ProviderConf[]; roles: Partial<Record<Role, string[]>> } {
+    const extra = this.accounts.providers(), roles: Partial<Record<Role, string[]>> = {};
+    for (const r of new Set([...Object.keys(this.cfg.roles), ...Object.keys(extra.roles)]) as Set<Role>)
+      roles[r] = [...(this.cfg.roles[r] ?? []), ...(extra.roles[r] ?? [])];
+    return { providers: [...this.cfg.providers, ...extra.providers], roles };
+  }
+
+  provider(id: string) { return this.all().providers.find((p) => p.id === id); }
 
   /** Providers for a role in the configured order, skipping disabled ones and those over today's limits. */
   candidates(role: Role, mode: Ask["mode"] = "auto"): ProviderConf[] {
-    let list = (this.cfg.roles[role] ?? []).map((id) => this.provider(id)!).filter((p) => p && p.enabled !== false && this.underLimit(p));
+    const { providers, roles } = this.all();
+    let list = (roles[role] ?? []).map((id) => providers.find((p) => p.id === id)!).filter((p) => p && p.enabled !== false && this.underLimit(p));
     if (role === "research") list = list.filter((p) => p.web);
     if (mode === "fast") list = [...list].sort((a, b) => rank(a) - rank(b));
     if (mode === "deep") list = [...list].sort((a, b) => rank(b) - rank(a));
